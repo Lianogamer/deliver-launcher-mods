@@ -1,0 +1,43 @@
+name: Build registry
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mods/**'
+      - 'scripts/**'
+      - '.github/workflows/build-registry.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build mods and update registry.json
+        run: node scripts/build-registry.mjs
+
+      - name: Commit built artifacts + registry
+        shell: pwsh
+        run: |
+          git config user.name "deliver-bot"
+          git config user.email "bot@delivergames.dev"
+          git add registry.json dist
+          if (git diff --cached --quiet) {
+            Write-Host "No registry changes."
+            exit 0
+          }
+          git commit -m "Update registry from mod sources"
+          git push
